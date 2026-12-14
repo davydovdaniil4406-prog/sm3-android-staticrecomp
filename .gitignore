@@ -10,3 +10,10 @@
 *.obj
 *.log
 *.lnk
+.local/
+*.apk
+config/android-toolchain.json
+tmp_manifest.toml
+
+assets/
+out/

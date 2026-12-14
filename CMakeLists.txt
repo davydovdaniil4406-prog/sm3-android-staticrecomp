@@ -1,24 +1,49 @@
-# spiderman3 - ReXGlue Recompiled Project
-#
-# SDK boilerplate lives in generated/rexglue.cmake.
-
 cmake_minimum_required(VERSION 3.25)
-project(spiderman3 LANGUAGES CXX)
+project(spiderman3 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
-include(generated/rexglue.cmake)
-
-# Sources
-set(SPIDERMAN3_SOURCES
-    src/main.cpp
-)
-
-if(WIN32)
-    add_executable(spiderman3 WIN32 ${SPIDERMAN3_SOURCES})
-else()
-    add_executable(spiderman3 ${SPIDERMAN3_SOURCES})
+if(ANDROID)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    add_compile_options(-march=armv8.2-a)
+    set(REXGLUE_ARM64_MARCH armv8.2-a)
+    add_compile_definitions(REXGLUE_ENABLE_PERF_COUNTERS REX_PHYSICAL_HEAP_4K_PAGES=1)
+    set(REXGLUE_ENABLE_TRACY OFF CACHE BOOL "Disable Tracy" FORCE)
+    set(REXGLUE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/rexglue-artifacts" CACHE PATH "" FORCE)
+    set(REXSDK_DIR "C:/Games/fm4-static-recomp/.local/shiftglue-sdk" CACHE PATH "ShiftGlue SDK path")
+    if(NOT TARGET rex::rexglue)
+        add_executable(rex::rexglue IMPORTED GLOBAL)
+        set_target_properties(rex::rexglue PROPERTIES IMPORTED_LOCATION "C:/Games/fm4-static-recomp/.local/shiftglue-sdk-prebuilt/bin/rexglue.exe")
+    endif()
 endif()
 
-rexglue_setup_target(spiderman3 GPU_PLUGINS xenos)
+include(generated/rexglue.cmake)
+list(FILTER REXGLUE_ENTRYPOINT_GENERATED_SOURCES EXCLUDE REGEX "/spiderman3_register\\.cpp$")
+
+set(SPIDERMAN3_SOURCES
+    src/main.cpp
+    src/touch_pad.cpp
+)
+
+if(ANDROID)
+    add_library(spiderman3 SHARED ${SPIDERMAN3_SOURCES})
+    set_target_properties(spiderman3 PROPERTIES OUTPUT_NAME main)
+    target_link_options(spiderman3 PRIVATE -Wl,-Bsymbolic-functions)
+    rexglue_setup_target(spiderman3 GPU_PLUGINS fh1)
+    find_package(Threads REQUIRED)
+    target_include_directories(spiderman3 PRIVATE "${REXSDK_DIR}/thirdparty/imgui")
+    target_link_libraries(spiderman3 PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+    foreach(_l IN ITEMS rexruntime rexgpu-fh1)
+        if(TARGET ${_l})
+            target_link_options(${_l} PRIVATE -Wl,-Bsymbolic-functions)
+        endif()
+    endforeach()
+elseif(WIN32)
+    add_executable(spiderman3 WIN32 ${SPIDERMAN3_SOURCES})
+    rexglue_setup_target(spiderman3 GPU_PLUGINS xenos)
+else()
+    add_executable(spiderman3 ${SPIDERMAN3_SOURCES})
+    rexglue_setup_target(spiderman3 GPU_PLUGINS xenos)
+endif()
